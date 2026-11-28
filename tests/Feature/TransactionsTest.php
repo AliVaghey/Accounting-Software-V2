@@ -4,6 +4,7 @@ use App\Models\Contact;
 use App\Models\Tag;
 use App\Models\Transaction;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -89,21 +90,21 @@ test('creates income and expense with optional associations omitted', function (
     $this->assertDatabaseCount('tag_transaction', 0);
 })->with(['expense' => false, 'income' => true]);
 
-test('creates a transaction with several tags and a contact', function () {
+test('creates an expense with one tag and a contact', function () {
     $user = User::factory()->create();
     $contact = Contact::factory()->for($user)->create();
-    $tags = Tag::factory()->for($user)->count(2)->create();
+    $tag = Tag::factory()->for($user)->create();
 
     Livewire::actingAs($user)->test('add-transaction-modal')->call('open')
         ->set('amount', '999999999999')->set('description', '  Shared groceries  ')
-        ->set('contactId', (string) $contact->id)->set('tagIds', $tags->modelKeys())
+        ->set('contactId', (string) $contact->id)->set('tagId', (string) $tag->id)
         ->call('save', false)->assertHasNoErrors();
 
     $transaction = $user->transactions()->sole();
     expect($transaction)->amount->toBe(999999999999)->description->toBe('Shared groceries');
     expect($contact->transactions()->sole()->id)->toBe($transaction->id);
-    expect($transaction->tags->modelKeys())->toEqualCanonicalizing($tags->modelKeys());
-    expect($tags->first()->transactions()->sole()->id)->toBe($transaction->id);
+    expect($transaction->tags->modelKeys())->toBe([$tag->id]);
+    expect($tag->transactions()->sole()->id)->toBe($transaction->id);
 });
 
 test('edits a transaction and replaces its associations without changing its creation date', function () {
@@ -118,29 +119,79 @@ test('edits a transaction and replaces its associations without changing its cre
     Livewire::actingAs($user)->test('add-transaction-modal')
         ->dispatch('edit-transaction', transactionId: $transaction->id)
         ->assertSet('amount', '1000')->assertSet('description', 'Old description')
-        ->assertSet('contactId', (string) $contact->id)->assertSet('tagIds', [$tags->first()->id])
+        ->assertSet('contactId', (string) $contact->id)->assertSet('tagId', (string) $tags->first()->id)
         ->set('amount', '2000')->set('description', '  Updated  ')
-        ->set('contactId', '')->set('tagIds', [$tags->last()->id])
-        ->call('save', true)->assertHasNoErrors()->assertSet('isOpen', false)
+        ->set('contactId', '')->set('tagId', (string) $tags->last()->id)
+        ->call('save', false)->assertHasNoErrors()->assertSet('isOpen', false)
         ->assertDispatched('transaction-saved', message: 'Transaction updated.');
 
     expect($transaction->fresh())->amount->toBe(2000)->description->toBe('Updated')
-        ->contact_id->toBeNull()->is_income->toBeTrue();
+        ->contact_id->toBeNull()->is_income->toBeFalse();
     expect($transaction->fresh()->created_at->format('Y-m-d H:i:s'))->toBe('2026-10-01 10:00:00');
     expect($transaction->fresh()->tags->modelKeys())->toBe([$tags->last()->id]);
     $this->assertDatabaseCount('transactions', 1);
 });
 
-test('removes all tags and description when editing', function () {
+test('removes the tag and description when editing', function () {
     $user = User::factory()->create();
     $transaction = Transaction::factory()->for($user)->create();
     $transaction->tags()->attach(Tag::factory()->for($user)->create());
 
     Livewire::actingAs($user)->test('add-transaction-modal')->call('edit', $transaction->id)
-        ->set('tagIds', [])->set('description', '')->call('save', false)->assertHasNoErrors();
+        ->set('tagId', '')->set('description', '')->call('save', false)->assertHasNoErrors();
 
     expect($transaction->fresh()->description)->toBeNull();
     $this->assertDatabaseCount('tag_transaction', 0);
+});
+
+test('saves income without a selected tag when creating or converting an expense', function (bool $isEditing) {
+    $user = User::factory()->create();
+    $tag = Tag::factory()->for($user)->create();
+    $component = Livewire::actingAs($user)->test('add-transaction-modal');
+    if ($isEditing) {
+        $transaction = Transaction::factory()->for($user)->create();
+        $transaction->tags()->attach($tag);
+        $component->call('edit', $transaction->id)->assertSet('tagId', (string) $tag->id);
+    } else {
+        $component->call('open');
+    }
+
+    $component->set('amount', '1000')->set('tagId', (string) $tag->id)->call('save', true)->assertHasNoErrors();
+
+    expect($user->transactions()->sole())->is_income->toBeTrue()->amount->toBe(1000);
+    $this->assertDatabaseCount('tag_transaction', 0);
+    $this->assertModelExists($tag);
+})->with(['new income' => false, 'expense to income' => true]);
+
+test('allows income to be converted into an expense with one tag', function () {
+    $user = User::factory()->create();
+    $tag = Tag::factory()->for($user)->create();
+    $transaction = Transaction::factory()->income()->for($user)->create();
+
+    Livewire::actingAs($user)->test('add-transaction-modal')->call('edit', $transaction->id)
+        ->assertSet('tagId', null)->set('tagId', (string) $tag->id)->call('save', false)->assertHasNoErrors();
+
+    expect($transaction->fresh())->is_income->toBeFalse();
+    expect($transaction->fresh()->tags->modelKeys())->toBe([$tag->id]);
+});
+
+test('migrates legacy tag selections and prevents more than one expense tag', function () {
+    $migration = require database_path('migrations/2026_11_28_120645_restrict_transactions_to_one_expense_tag.php');
+    $migration->down();
+    $user = User::factory()->create();
+    $tags = Tag::factory()->for($user)->count(2)->create();
+    $expense = Transaction::factory()->for($user)->create();
+    $income = Transaction::factory()->income()->for($user)->create();
+    $expense->tags()->attach($tags->modelKeys());
+    $income->tags()->attach($tags->modelKeys());
+
+    $migration->up();
+
+    expect($expense->fresh()->tags->modelKeys())->toBe([$tags->first()->id]);
+    expect($income->fresh()->tags)->toHaveCount(0);
+    expect(fn () => $expense->tags()->attach($tags->last()))->toThrow(UniqueConstraintViolationException::class);
+    $this->assertDatabaseCount('transactions', 2);
+    $this->assertDatabaseCount('tags', 2);
 });
 
 test('rejects invalid amounts without saving a transaction', function (string $amount, string $rule, string $message) {
@@ -175,30 +226,30 @@ test('rejects foreign or missing contacts and tags', function (string $field, st
         'foreign tag' => Tag::factory()->create()->id,
         default => 999999,
     };
-    $value = $field === 'tagIds' ? [$id] : (string) $id;
+    $value = (string) $id;
 
     Livewire::actingAs($user)->test('add-transaction-modal')->call('open')
         ->set('amount', '1000')->set($field, $value)->call('save', false)
-        ->assertHasErrors([$field === 'tagIds' ? 'tagIds.0' : 'contactId' => 'exists'])
-        ->assertSee($field === 'tagIds' ? 'Choose only your own tags.' : 'Choose one of your contacts.');
+        ->assertHasErrors([$field => 'exists'])
+        ->assertSee($field === 'tagId' ? 'Choose one of your tags.' : 'Choose one of your contacts.');
 
     $this->assertDatabaseCount('transactions', 0);
     $this->assertDatabaseCount('tag_transaction', 0);
 })->with([
-    ['contactId', 'foreign contact'], ['tagIds', 'foreign tag'],
-    ['contactId', 'missing'], ['tagIds', 'missing'],
+    ['contactId', 'foreign contact'], ['tagId', 'foreign tag'],
+    ['contactId', 'missing'], ['tagId', 'missing'],
 ]);
 
-test('rejects duplicate and malformed tag selections', function (array $tagIds, string $rule) {
+test('rejects multiple and malformed tag selections', function (string $tagId) {
     $user = User::factory()->create();
     Tag::factory()->for($user)->create(['id' => 1]);
 
     Livewire::actingAs($user)->test('add-transaction-modal')->call('open')
-        ->set('amount', '1000')->set('tagIds', $tagIds)->call('save', false)
-        ->assertHasErrors(['tagIds.0' => $rule]);
+        ->set('amount', '1000')->set('tagId', $tagId)->call('save', false)
+        ->assertHasErrors(['tagId' => 'integer']);
 
     $this->assertDatabaseCount('transactions', 0);
-})->with(['duplicate' => [[1, 1], 'distinct'], 'malformed' => [['abc'], 'integer']]);
+})->with(['multiple' => '1,2', 'malformed' => 'abc']);
 
 test('paginates only owned contacts in the picker and lists all owned tags', function () {
     $user = User::factory()->create();
@@ -238,7 +289,7 @@ test('resets editor values and errors on cancellation and a fresh add', function
     Livewire::actingAs($user)->test('add-transaction-modal')->call('edit', $transaction->id)
         ->set('amount', '0')->call('save', false)->assertHasErrors('amount')
         ->call('close')->assertSet('editingTransactionId', null)->assertSet('description', '')
-        ->assertSet('tagIds', [])->assertSet('contactId', null)->assertHasNoErrors()
+        ->assertSet('tagId', null)->assertSet('contactId', null)->assertHasNoErrors()
         ->call('open')->assertSet('amount', '')->assertSet('isOpen', true);
 
     $this->assertDatabaseCount('transactions', 1);
@@ -275,7 +326,7 @@ test('revalidates removed associations on an open editor', function () {
     $tag->delete();
 
     $component->set('amount', '5000')->call('save', false)
-        ->assertHasErrors(['contactId' => 'exists', 'tagIds.0' => 'exists']);
+        ->assertHasErrors(['contactId' => 'exists', 'tagId' => 'exists']);
 
     expect($transaction->fresh()->amount)->toBe(1000);
 });

@@ -12,7 +12,7 @@ Each card has labeled Edit and Delete buttons. Delete asks for confirmation nami
 
 - `GET|HEAD /tags`, named `tags`, in `routes/web.php`, uses web and auth middleware. Guests redirect to `login`.
 - Create, edit, save, close, and delete use Livewire's framework update endpoint; there are no custom mutation routes.
-- [Transactions](transactions.md) uses the existing authenticated `/transactions` route and the shared Add transaction editor. `Tag::transactions()` provides the inverse many-to-many relationship through `tag_transaction`; deleting a tag removes its attachments while preserving transactions.
+- [Transactions](transactions.md) uses the existing authenticated `/transactions` route and the shared Add transaction editor. `Tag::transactions()` retains the inverse relationship through `tag_transaction`; each expense has at most one optional tag, enforced by the unique transaction ID added in `2026_11_28_120645_restrict_transactions_to_one_expense_tag.php`. A tag can belong to many expenses. Income is saved without tags. Deleting a tag removes its attachments while preserving transactions.
 
 ## Related Source
 

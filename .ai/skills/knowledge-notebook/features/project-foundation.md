@@ -39,7 +39,7 @@ The welcome page has been removed. Application routes are verified with `php art
 - Frontend assets: `resources/css/app.css` and `resources/js/app.js` are the existing entry points.
 - Models: `app/Models/User.php` is the starter user model, with its factory in `database/factories/UserFactory.php`. Neither endpoint requires user records.
 - Services: no feature service classes. `app/Providers/AppServiceProvider.php` contains application defaults and the Boost agent registration.
-- Persistence: starter migrations in `database/migrations/` define users, password reset tokens, sessions, cache, and jobs infrastructure. Tags, contacts, and transactions have account-owned models and migrations; transactions attach multiple tags through an indexed pivot.
+- Persistence: starter migrations in `database/migrations/` define users, password reset tokens, sessions, cache, and jobs infrastructure. Tags, contacts, and transactions have account-owned models and migrations; expenses attach at most one tag through an indexed pivot with a unique transaction ID. Income is saved without tags.
 - Access: `/`, `/home`, `/tags`, `/transactions`, `/statistics`, `/contacts`, and contact profile/photo routes require authentication. `/up` remains a framework health endpoint.
 
 ## Requirements and Configuration

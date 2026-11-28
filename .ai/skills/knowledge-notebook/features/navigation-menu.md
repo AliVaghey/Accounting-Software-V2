@@ -8,7 +8,7 @@ The five controls appear in this order: Dashboard, Tags, an icon-only Add transa
 
 The More disclosure uses local Alpine state supplied by Livewire, with no server request to toggle it. It starts closed, uses `x-cloak` to prevent a flash before Alpine initializes, and exposes its state through `aria-expanded` and `aria-controls`. Click, Enter, or Space toggles it; Tab reaches the two links. Outside clicks, focus leaving the disclosure, and Escape dismiss it; Escape restores focus to More. The menu is positioned above its trigger within the centered mobile shell and is recreated closed after navigation.
 
-Add transaction dispatches `open-transaction-modal` to the shared Livewire 4 [transaction editor](transactions.md). Both initial render and updates require authentication. Alpine synchronizes `isOpen` with a native dialog using `showModal()` and `close()`, providing focus containment and restoration. Close, Escape, and backdrop clicks reset the form. The editor supports amount formatting, optional description, multiple tags, an infinite-scroll optional contact picker, and fixed expense/income save buttons. It also handles editing from ledger cards.
+Add transaction dispatches `open-transaction-modal` to the shared Livewire 4 [transaction editor](transactions.md). Both initial render and updates require authentication. Alpine synchronizes `isOpen` with a native dialog using `showModal()` and `close()`, providing focus containment and restoration. Close, Escape, and backdrop clicks reset the form. The editor supports amount formatting, optional description, one optional expense tag, an infinite-scroll optional contact picker, and fixed expense/income save buttons. Income saves without tags. It also handles editing from ledger cards.
 
 ## Routes
 

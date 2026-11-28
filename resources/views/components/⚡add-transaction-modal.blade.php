@@ -29,8 +29,7 @@ new class extends Component
 
     public string $description = '';
 
-    /** @var list<int|string> */
-    public array $tagIds = [];
+    public ?string $tagId = null;
 
     public ?string $contactId = null;
 
@@ -85,7 +84,8 @@ new class extends Component
         $this->amount = (string) $transaction->amount;
         $this->description = $transaction->description ?? '';
         $this->contactId = $transaction->contact_id === null ? null : (string) $transaction->contact_id;
-        $this->tagIds = $transaction->tags->modelKeys();
+        $tagId = $transaction->is_income ? null : $transaction->tags->first()?->id;
+        $this->tagId = $tagId === null ? null : (string) $tagId;
         $this->isOpen = true;
     }
 
@@ -95,6 +95,7 @@ new class extends Component
 
         $this->description = trim($this->description);
         $this->contactId = $this->contactId === '' ? null : $this->contactId;
+        $this->tagId = $isIncome || $this->tagId === '' ? null : $this->tagId;
         $isEditing = $this->editingTransactionId !== null;
 
         DB::transaction(function () use ($isIncome): void {
@@ -102,13 +103,11 @@ new class extends Component
                 'amount' => ['required', 'regex:/^[0-9]{1,12}$/', 'integer', 'min:1', 'max:999999999999'],
                 'description' => ['nullable', 'string', 'max:255'],
                 'contactId' => ['nullable', 'integer', Rule::exists(Contact::class, 'id')->where('user_id', $this->currentUser()->id)],
-                'tagIds' => ['array'],
-                'tagIds.*' => ['required', 'integer', 'distinct', Rule::exists(Tag::class, 'id')->where('user_id', $this->currentUser()->id)],
+                'tagId' => ['nullable', 'integer', Rule::exists(Tag::class, 'id')->where('user_id', $this->currentUser()->id)],
             ], [
                 'amount.regex' => 'Enter a whole amount of up to 12 digits.',
                 'contactId.exists' => 'Choose one of your contacts.',
-                'tagIds.*.exists' => 'Choose only your own tags.',
-                'tagIds.*.distinct' => 'Each tag can be selected only once.',
+                'tagId.exists' => 'Choose one of your tags.',
             ]);
 
             $transaction = $this->editingTransactionId === null
@@ -121,7 +120,7 @@ new class extends Component
                 'contact_id' => $validated['contactId'],
                 'is_income' => $isIncome,
             ])->save();
-            $transaction->tags()->sync($validated['tagIds']);
+            $transaction->tags()->sync($validated['tagId'] === null ? [] : [$validated['tagId']]);
         });
 
         $this->close();
@@ -130,7 +129,7 @@ new class extends Component
 
     public function close(): void
     {
-        $this->reset('isOpen', 'editingTransactionId', 'amount', 'description', 'tagIds', 'contactId', 'contactsVisibleCount');
+        $this->reset('isOpen', 'editingTransactionId', 'amount', 'description', 'tagId', 'contactId', 'contactsVisibleCount');
         $this->resetValidation();
         $this->editorVersion++;
         unset($this->tags, $this->contacts, $this->selectedContact);
@@ -200,19 +199,23 @@ new class extends Component
                 </div>
 
                 <fieldset class="flex min-w-0 flex-col gap-3">
-                    <legend class="mb-3 text-sm font-medium">Tags <span class="text-galaxy-muted">(optional)</span></legend>
+                    <legend class="mb-3 text-sm font-medium">Expense tag <span class="text-galaxy-muted">(optional)</span></legend>
+                    <p class="text-xs text-galaxy-muted">Choose one tag for an expense. Income is saved without a tag.</p>
                     <div class="flex flex-wrap gap-2">
+                        <label class="transaction-contact-option">
+                            <input type="radio" name="transaction-tag" wire:model="tagId" value="" class="size-4 shrink-0 accent-galaxy-accent">
+                            <span>No tag</span>
+                        </label>
                         @forelse ($this->tags as $tag)
                             <label class="transaction-tag-option" style="--tag-color: {{ $tag->color }}; --tag-ink: {{ $tag->foregroundColor() }}" wire:key="transaction-tag-{{ $tag->id }}">
-                                <input type="checkbox" wire:model="tagIds" value="{{ $tag->id }}" class="size-4 shrink-0 accent-black">
+                                <input type="radio" name="transaction-tag" wire:model="tagId" value="{{ $tag->id }}" class="size-4 shrink-0 accent-black">
                                 <span class="wrap-anywhere">{{ $tag->name }}</span>
                             </label>
                         @empty
                             <p class="text-sm text-galaxy-muted">No tags yet. You can add them on the Tags page.</p>
                         @endforelse
                     </div>
-                    @error('tagIds') <p role="alert" class="text-sm text-galaxy-error">{{ $message }}</p> @enderror
-                    @error('tagIds.*') <p role="alert" class="text-sm text-galaxy-error">{{ $message }}</p> @enderror
+                    @error('tagId') <p role="alert" class="text-sm text-galaxy-error">{{ $message }}</p> @enderror
                 </fieldset>
 
                 <fieldset class="flex min-w-0 flex-col gap-3 pb-3">

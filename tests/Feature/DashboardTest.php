@@ -41,74 +41,100 @@ test('counts the entire Persian month with an inclusive start and exclusive end'
     $tag = Tag::factory()->for($user)->create(['name' => 'Boundary tag']);
     foreach (['2026-10-22 20:29:59', '2026-10-22 20:30:00', '2026-11-21 20:29:59', '2026-11-21 20:30:00'] as $date) {
         Transaction::factory()->for($user)->create(['amount' => 1000, 'created_at' => $date])->tags()->attach($tag);
+        Transaction::factory()->income()->for($user)->create(['amount' => 3000, 'created_at' => $date]);
     }
 
-    Livewire::actingAs($user)->test('dashboard-overview')->assertSee('2 transactions')->assertSee('2,000')
-        ->assertSee('100.0% of transactions');
+    $component = Livewire::actingAs($user)->test('dashboard-overview')->assertSee('4 transactions')->assertSee('2,000')->assertSee('6,000')
+        ->assertSee('100.0% of expenses');
+
+    expect($component->get('statistics'))->income->toBe(6000)->expense->toBe(2000);
 });
 
-test('shows tag amounts and percentages of all monthly transactions rather than amounts', function () {
+test('uses expense amounts for matching pie slices and tag percentages and excludes income', function () {
     $user = User::factory()->create();
     $uber = Tag::factory()->for($user)->create(['name' => 'Uber', 'color' => '#a8c7fa']);
     $food = Tag::factory()->for($user)->create(['name' => 'Food', 'color' => '#a5d6c0']);
+    $salary = Tag::factory()->for($user)->create(['name' => 'Income only tag']);
     Tag::factory()->for($user)->create(['name' => 'Unused tag']);
-    Transaction::factory()->for($user)->create(['amount' => 1000000])->tags()->attach($uber);
+    foreach (range(1, 3) as $number) {
+        Transaction::factory()->for($user)->create(['amount' => 10000])->tags()->attach($uber);
+    }
     Transaction::factory()->income()->for($user)->create(['amount' => 2000000])->tags()->attach($uber);
-    Transaction::factory()->for($user)->create(['amount' => 5000])->tags()->attach($food);
-    Transaction::factory()->for($user)->create(['amount' => 6000])->tags()->attach($food);
-    Transaction::factory()->for($user)->create(['amount' => 7000]);
+    Transaction::factory()->income()->for($user)->create(['amount' => 1000000])->tags()->attach($salary);
+    Transaction::factory()->for($user)->create(['amount' => 70000])->tags()->attach($food);
 
     $component = Livewire::actingAs($user)->test('dashboard-overview')
-        ->assertSee('5 transactions')->assertSee('Uber')->assertSee('3,000,000')
-        ->assertSee('Food')->assertSee('11,000')->assertSee('40.0% of transactions')->assertDontSee('Unused tag');
+        ->assertSee('6 transactions')->assertSee('3,000,000')->assertSee('100,000')
+        ->assertSeeInOrder(['Food', '70,000', '70.0% of expenses', 'Uber', '30,000', '30.0% of expenses'])
+        ->assertDontSee('Unused tag')->assertDontSee('Income only tag');
 
     $statistics = $component->get('statistics');
-    expect(array_column($statistics['tags'], 'share'))->toBe([50.0, 50.0]);
-    expect(array_column($statistics['tags'], 'percentage'))->toBe([40.0, 40.0]);
+    expect($statistics)->income->toBe(3000000)->expense->toBe(100000)->untagged->toBe(0);
+    expect(array_column($statistics['tags'], 'percentage'))->toBe([70.0, 30.0]);
     $document = new DOMDocument;
     $document->loadHTML($component->html(), LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($document);
-    expect($xpath->query('//svg//circle[@stroke="#a8c7fa" and @stroke-dasharray="50 100"]'))->toHaveCount(1);
+    expect($xpath->query('//svg//circle[@stroke="#a8c7fa" and @stroke-dasharray="30 100" and @stroke-dashoffset="-70"]'))->toHaveCount(1);
+    expect($xpath->query('//svg//circle[@stroke="#a5d6c0" and @stroke-dasharray="70 100"]'))->toHaveCount(1);
+    expect($xpath->query('//dl[@aria-label="Monthly totals"]//dd[contains(@class, "text-transaction-income")]'))->toHaveCount(1);
+    expect($xpath->query('//dl[@aria-label="Monthly totals"]//dd[contains(@class, "text-transaction-expense")]'))->toHaveCount(1);
     expect($xpath->query('//svg//text'))->toHaveCount(0);
 });
 
-test('counts overlapping tags equally in the pie while preserving transaction percentages', function () {
+test('keeps untagged expenses in the denominator and shows the remainder in gray', function () {
     $user = User::factory()->create();
-    $tags = Tag::factory()->for($user)->count(2)->create();
-    Transaction::factory()->for($user)->create(['amount' => 1000])->tags()->attach($tags->modelKeys());
-    Transaction::factory()->for($user)->create(['amount' => 9000])->tags()->attach($tags->first());
+    $tag = Tag::factory()->for($user)->create();
+    Transaction::factory()->for($user)->create(['amount' => 70000])->tags()->attach($tag);
+    Transaction::factory()->for($user)->create(['amount' => 30000]);
 
     $component = Livewire::actingAs($user)->test('dashboard-overview')
-        ->assertSee('10,000')->assertSee('1,000')->assertSee('100.0% of transactions')->assertSee('50.0% of transactions');
+        ->assertSee('100,000')->assertSee('70,000')->assertSee('70.0% of expenses')
+        ->assertSee('Untagged')->assertSee('30,000')->assertSee('30.0% of expenses');
 
-    $breakdown = $component->get('statistics')['tags'];
-    expect(round($breakdown[0]['share'], 1))->toBe(66.7);
-    expect(round($breakdown[1]['share'], 1))->toBe(33.3);
-    expect(array_sum(array_column($breakdown, 'share')))->toEqualWithDelta(100, 0.00001);
+    $statistics = $component->get('statistics');
+    expect($statistics['tags'][0]['percentage'])->toBe(70.0);
+    expect($statistics['untagged'])->toBe(30000);
 });
 
 test('shows empty and untagged monthly states without inventing pie slices', function () {
     $user = User::factory()->create();
     $component = Livewire::actingAs($user)->test('dashboard-overview')
-        ->assertSee('0 transactions')->assertSee('No transactions this Persian month.')->assertSee('Add transaction');
+        ->assertSee('0 transactions')->assertSee('No expenses this Persian month.')->assertSee('Add transaction');
     expect($component->get('statistics')['tags'])->toBe([]);
-    Transaction::factory()->for($user)->create();
+    expect($component->get('statistics'))->income->toBe(0)->expense->toBe(0);
+    Transaction::factory()->for($user)->create(['amount' => 1000]);
 
     $component->dispatch('transaction-saved', message: 'Transaction created.')
-        ->assertSee('1 transaction')->assertSee('No tagged transactions this Persian month.');
+        ->assertSee('1 transaction')->assertSee('No tagged expenses this Persian month.');
     expect($component->get('statistics')['tags'])->toBe([]);
+    expect($component->get('statistics'))->expense->toBe(1000)->untagged->toBe(1000);
+});
+
+test('shows income totals without drawing expense slices in an income only month', function () {
+    $user = User::factory()->create();
+    $tag = Tag::factory()->for($user)->create(['name' => 'Old income tag']);
+    Transaction::factory()->income()->for($user)->create(['amount' => 50000])->tags()->attach($tag);
+
+    $component = Livewire::actingAs($user)->test('dashboard-overview')->assertSee('50,000')
+        ->assertSee('No expenses this Persian month.')->assertDontSee('Old income tag');
+
+    expect($component->get('statistics'))->income->toBe(50000)->expense->toBe(0)->untagged->toBe(0)->tags->toBe([]);
 });
 
 test('does not leak foreign tags or transactions through stale attachments', function () {
     $user = User::factory()->create();
     $ownedTag = Tag::factory()->for($user)->create(['name' => 'Owned tag']);
     $foreignTag = Tag::factory()->create(['name' => 'Foreign private tag']);
-    Transaction::factory()->for($user)->create(['amount' => 1000])->tags()->attach([$ownedTag->id, $foreignTag->id]);
+    Transaction::factory()->for($user)->create(['amount' => 1000])->tags()->attach($ownedTag);
+    Transaction::factory()->for($user)->create(['amount' => 2000])->tags()->attach($foreignTag);
     Transaction::factory()->create(['amount' => 999999])->tags()->attach($ownedTag);
+    Transaction::factory()->income()->create(['amount' => 888888]);
 
-    Livewire::actingAs($user)->test('dashboard-overview')
-        ->assertSee('1 transaction')->assertSee('Owned tag')->assertSee('1,000')
-        ->assertDontSee('Foreign private tag')->assertDontSee('999,999');
+    $component = Livewire::actingAs($user)->test('dashboard-overview')
+        ->assertSee('2 transactions')->assertSee('Owned tag')->assertSee('1,000')->assertSee('Untagged')->assertSee('2,000')
+        ->assertDontSee('Foreign private tag')->assertDontSee('999,999')->assertDontSee('888,888');
+
+    expect($component->get('statistics'))->income->toBe(0)->expense->toBe(3000)->untagged->toBe(2000);
 });
 
 test('aggregates the full month even when recent transactions are capped at thirty', function () {

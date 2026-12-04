@@ -31,4 +31,14 @@ class TransactionFactory extends Factory
     {
         return $this->state(fn (): array => ['is_income' => true]);
     }
+
+    public function loan(): static
+    {
+        return $this->state(fn (): array => ['ledger_type' => 'loan']);
+    }
+
+    public function debt(): static
+    {
+        return $this->state(fn (): array => ['ledger_type' => 'debt']);
+    }
 }

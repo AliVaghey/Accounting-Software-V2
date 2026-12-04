@@ -24,6 +24,8 @@ Route::middleware('auth')->group(function (): void {
     Route::view('/statistics', 'statistics')->name('statistics');
     Route::view('/contacts', 'contacts')->name('contacts');
     Route::get('/contacts/{contact}', [ContactController::class, 'show'])->name('contacts.show');
+    Route::get('/contacts/{contact}/loans', [ContactController::class, 'loans'])->name('contacts.loans');
+    Route::get('/contacts/{contact}/debts', [ContactController::class, 'debts'])->name('contacts.debts');
     Route::get('/contacts/{contact}/photo', ContactPhotoController::class)->name('contacts.photo');
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 });

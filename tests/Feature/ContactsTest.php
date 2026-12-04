@@ -226,14 +226,15 @@ test('refuses contact actions after the session ends', function (string $action)
     $this->assertDatabaseHas('contacts', $contact->getAttributes());
 })->with(['create', 'edit', 'save', 'delete', 'loadMore']);
 
-test('keeps profiles empty with contacts active in navigation', function () {
+test('shows contact balances with contacts active in navigation', function () {
     $user = User::factory()->create();
     $contact = Contact::factory()->for($user)->create();
 
     $response = $this->actingAs($user)->get(route('contacts.show', $contact))->assertOk()
         ->assertViewIs('contacts.show')->assertSee('Contact profile · Accounting Software');
 
-    expect($response->getContent())->toMatch('/<main\b[^>]*>\s*<\/main>/s');
+    $response->assertSee($contact->name)->assertSee('Total loan')->assertSee('Total debt')
+        ->assertSee(route('contacts.loans', $contact))->assertSee(route('contacts.debts', $contact));
     $document = new DOMDocument;
     $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
     $xpath = new DOMXPath($document);

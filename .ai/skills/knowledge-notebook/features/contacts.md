@@ -8,7 +8,7 @@ Each card displays a circular photo or a name initial, with the name below. Tapp
 
 Add contact opens a native dialog above the list. Edit loads the selected contact into the same dialog. Users can add, retain, replace, or remove an optional photo. Saving refreshes the visible list and shows a status message. Cancel, Close, Escape, and a backdrop click discard unsaved form state. The photo input is recreated when the editor resets, preventing a stale selected file when it reopens. Upload progress is shown and submission is disabled during uploads and requests. The name field initially receives focus, and native modal behavior contains focus. Alpine display bindings tolerate component teardown during Livewire navigation.
 
-Contact profiles intentionally contain no main content yet. They retain the shared navigation and [transaction editor](transactions.md), and Contacts/More remain active. `Contact::transactions()` provides the has-many relationship; deleting a contact nulls the optional transaction association and preserves its ledger history.
+Contact profiles show contact identity, a green loan balance, and a red debt balance, with links to separate [debts and loans](debts-and-loans.md) histories and fixed-contact transaction editors. They retain the shared navigation and [transaction editor](transactions.md), and Contacts/More remain active. `Contact::transactions()` provides the has-many relationship; deleting a contact nulls the optional transaction association and preserves its ledger history.
 
 ## Routes
 
@@ -17,7 +17,9 @@ All routes are in `routes/web.php`, use `web` and `auth` middleware, and redirec
 | Method | Path | Name | Behavior |
 | --- | --- | --- | --- |
 | GET/HEAD | `/contacts` | `contacts` | Contact grid and editor |
-| GET/HEAD | `/contacts/{contact}` | `contacts.show` | Owner-only empty profile; other-account IDs return 404 |
+| GET/HEAD | `/contacts/{contact}` | `contacts.show` | Owner-only profile with loan/debt balances and history links; other-account IDs return 404 |
+| GET/HEAD | `/contacts/{contact}/loans` | `contacts.loans` | Owner-only loan history and editor |
+| GET/HEAD | `/contacts/{contact}/debts` | `contacts.debts` | Owner-only debt history and editor |
 | GET/HEAD | `/contacts/{contact}/photo` | `contacts.photo` | Owner-only inline private photo; missing files and other-account IDs return 404 |
 
 Create, edit, save, delete, close, and load-more actions use Livewire's framework update endpoint. Uploads and temporary image previews use Livewire's managed upload endpoints; there are no custom mutation routes.
@@ -25,8 +27,8 @@ Create, edit, save, delete, close, and load-more actions use Livewire's framewor
 ## Related Source
 
 - Livewire single-file component: `resources/views/components/⚡contact-manager.blade.php`; includes state, list query, validation, ownership checks, file handling, dialog, and cards.
-- Views: `resources/views/contacts.blade.php` mounts the component; `resources/views/contacts/show.blade.php` is the empty profile. Both use `resources/views/components/layouts/app.blade.php`.
-- Controllers: `app/Http/Controllers/ContactController.php::show` checks profile ownership; `app/Http/Controllers/ContactPhotoController.php` checks photo ownership and streams the private file.
+- Views: `resources/views/contacts.blade.php` mounts the component; `resources/views/contacts/show.blade.php` renders the profile and balances. `resources/views/contacts/history.blade.php` mounts the contextual ledger. All use `resources/views/components/layouts/app.blade.php`.
+- Controllers: `app/Http/Controllers/ContactController.php` checks profile/history ownership and prepares profile balances; `app/Http/Controllers/ContactPhotoController.php` checks photo ownership and streams the private file.
 - Models: `app/Models/Contact.php` and `app/Models/User.php`. `User::contacts()` is has-many; `Contact::user()` is its inverse. Contact mass assignment allows only `name` and `profile_photo`, never `user_id`.
 - Migration: `database/migrations/2026_11_11_134643_create_contacts_table.php` defines ID, owner foreign key, 100-character name, nullable profile photo path, and timestamps. A composite user/name/ID index supports the scoped ordered list. Account deletion cascades contact rows.
 - Factory: `database/factories/ContactFactory.php` creates a named contact without a photo and supplies an owner by default. Use `for($user)` to reuse an account.

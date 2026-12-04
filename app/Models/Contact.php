@@ -36,4 +36,13 @@ class Contact extends Model
     {
         return $this->hasMany(Transaction::class);
     }
+
+    public function ledgerBalance(string $ledgerType): int
+    {
+        $transactions = $this->transactions()->where('user_id', $this->user_id)->where('ledger_type', $ledgerType);
+        $expenses = (int) (clone $transactions)->where('is_income', false)->sum('amount');
+        $income = (int) (clone $transactions)->where('is_income', true)->sum('amount');
+
+        return $ledgerType === 'loan' ? $expenses - $income : $income - $expenses;
+    }
 }

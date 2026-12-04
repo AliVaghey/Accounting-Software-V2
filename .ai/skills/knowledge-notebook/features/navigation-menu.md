@@ -22,7 +22,7 @@ All destinations use web and auth middleware in `routes/web.php`. Guests redirec
 | GET/HEAD | `/statistics` | `statistics` | `statistics`; empty Statistics page |
 | GET/HEAD | `/contacts` | `contacts` | `contacts`; [contact management](contacts.md) |
 
-The [Dashboard](dashboard.md) uses `resources/views/home.blade.php`, mounting `dashboard-overview` and deferred `recent-transactions`; there is no separate `/dashboard` endpoint. Statistics remains empty. Tags mounts `tag-manager`, Contacts mounts `contact-manager`, and Transactions mounts `transaction-manager`. Contact profiles at `/contacts/{contact}` intentionally keep their main content empty. The transaction modal has no dedicated page route and uses Livewire's framework update endpoint.
+The [Dashboard](dashboard.md) uses `resources/views/home.blade.php`, mounting `dashboard-overview` and deferred `recent-transactions`; there is no separate `/dashboard` endpoint. Statistics remains empty. Tags mounts `tag-manager`, Contacts mounts `contact-manager`, and Transactions mounts `transaction-manager`. Contact profiles at `/contacts/{contact}` show loan/debt balances linking to their histories; Contacts/More stay active on all `contacts.*` routes. The global Add button remains the ordinary editor; each history also has a contextual Add button with a dedicated fixed-contact modal instance. See [debts and loans](debts-and-loans.md). Transaction modals have no dedicated page routes and use Livewire's framework update endpoint.
 
 ## Related Source
 

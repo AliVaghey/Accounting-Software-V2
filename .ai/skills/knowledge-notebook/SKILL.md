@@ -9,7 +9,7 @@ This notebook describes the application as implemented. Read it before taking ac
 
 ## Project Context
 
-Accounting Software is a minimal personal transaction tracking application. Project requirements live in [project-information.md](../../guidelines/project-information.md): English, Asia/Tehran timezone, neumorphism, dark galaxy indigo colors, Bootstrap Icons, and a mobile size layout centered on desktop. Authentication, navigation, tags, contacts, transactions, and the Dashboard are implemented. Statistics content remains deferred.
+Accounting Software is a minimal personal transaction tracking application. Project requirements live in [project-information.md](../../guidelines/project-information.md): English, Asia/Tehran timezone, neumorphism, dark galaxy indigo colors, Bootstrap Icons, and a mobile size layout centered on desktop. Authentication, navigation, tags, contacts, transactions, debts and loans, and the Dashboard are implemented. Statistics content remains deferred.
 
 ## Feature Index
 
@@ -17,7 +17,8 @@ Accounting Software is a minimal personal transaction tracking application. Proj
 - [Authentication](features/authentication.md): Session login, registration, remember me, logout, validation, throttling, guest redirects, and the protected Dashboard (`GET /home`, named `home`). Authentication forms use a centered mobile layout in dark indigo neumorphism.
 - [Navigation menu](features/navigation-menu.md): Fixed bottom navigation on authenticated pages, active links with hover prefetching, a More drop-up linking to Statistics and Contacts, and the shared transaction editor. Statistics remains empty.
 - [Tags](features/tags.md): Account-owned tags at `GET /tags` (named `tags`), an unpaginated alphabetical list of color cards, Livewire create/edit dialogs, and expense attachments limited to one tag per transaction.
-- [Contacts](features/contacts.md): Account-owned contacts at `GET /contacts` (named `contacts`), a two-column infinite-scroll grid, optional private profile photos, create/edit dialogs, hidden icon actions, confirmed deletion, and protected empty profile pages at `GET /contacts/{contact}`.
+- [Contacts](features/contacts.md): Account-owned contacts at `GET /contacts` (named `contacts`), a two-column infinite-scroll grid, optional private profile photos, create/edit dialogs, hidden icon actions, confirmed deletion, and protected profiles with loan/debt balances at `GET /contacts/{contact}`.
+- [Debts and loans](features/debts-and-loans.md): Contact profiles show green loan and red debt totals, linking to independently scoped, infinitely scrolling histories at `GET /contacts/{contact}/loans` and `/contacts/{contact}/debts`. Dedicated editor instances fix the contact and classification. Loan = expenses minus income; debt = income minus expenses. Ordinary transactions never affect these balances.
 - [Transactions](features/transactions.md): Account-owned income/expense CRUD at `GET /transactions`, infinite scrolling, signed colored cards with Persian dates, and a shared add/edit modal with live amount formatting, one optional expense tag, optional paginated contacts, and fixed save buttons. Income saves without tags; a migration normalizes legacy attachments and enforces the single-tag limit.
 - [Dashboard](features/dashboard.md): `GET /home` shows today's Persian date, current Persian-month income (green) and expense (red) totals, an expense-amount pie with matching tag percentages and a gray untagged remainder, and the latest 30 owned transactions in a deferred Livewire component. Percentages use tag expense amount / total expense amount × 100; income never contributes to the pie.
 

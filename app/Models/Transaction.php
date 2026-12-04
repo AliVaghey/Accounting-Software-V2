@@ -18,6 +18,7 @@ use IntlDateFormatter;
  * @property int|null $contact_id
  * @property string|null $description
  * @property bool $is_income
+ * @property string|null $ledger_type
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User $user

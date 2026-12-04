@@ -23,6 +23,20 @@
 }
 
 @layer components {
+    .contact-balance {
+        @apply bg-galaxy;
+        box-shadow: 6px 6px 14px #111225, -4px -4px 12px #282b48;
+    }
+
+    a.contact-balance:hover {
+        @apply text-galaxy-accent;
+    }
+
+    a.contact-balance:focus-visible {
+        outline: 2px solid var(--color-galaxy-accent);
+        outline-offset: 3px;
+    }
+
     .dashboard-statistics {
         @apply bg-galaxy;
         box-shadow: 6px 6px 14px #111225, -4px -4px 12px #282b48;

@@ -2,7 +2,7 @@
 
 ## Status and Purpose
 
-Initialized on October 24, 2026 from the Laravel blank Livewire starter kit. Accounting Software tracks personal transactions. [Authentication](authentication.md), tags, contacts, [transaction management](transactions.md), and the [Dashboard](dashboard.md) are implemented; Statistics remains deferred.
+Initialized on October 24, 2026 from the Laravel blank Livewire starter kit. Accounting Software tracks personal transactions. [Authentication](authentication.md), tags, contacts, [transaction management](transactions.md), the [Dashboard](dashboard.md), and [Statistics](statistics.md) are implemented.
 
 ## Installed Stack
 
@@ -24,7 +24,7 @@ Verified using Laravel Boost application information and `composer show --direct
 | GET/HEAD | `/home` | `home` | Persian date, monthly tag statistics, deferred latest transactions, and shared navigation | `routes/web.php` |
 | GET/HEAD | `/tags` | `tags` | [Account-owned tag management](tags.md) with shared navigation | `routes/web.php` |
 | GET/HEAD | `/transactions` | `transactions` | [Private transaction ledger and editor](transactions.md) with shared navigation | `routes/web.php` |
-| GET/HEAD | `/statistics` | `statistics` | Empty authenticated Statistics page with shared navigation | `routes/web.php` |
+| GET/HEAD | `/statistics` | `statistics` | [Private date-range report](statistics.md) with shared navigation | `routes/web.php` |
 | GET/HEAD | `/contacts` | `contacts` | [Private contact management](contacts.md) with shared navigation | `routes/web.php` |
 | GET/HEAD | `/contacts/{contact}` | `contacts.show` | Protected empty contact profile | `ContactController::show` |
 | GET/HEAD | `/contacts/{contact}/photo` | `contacts.photo` | Owner-only private profile photo response | `ContactPhotoController` |

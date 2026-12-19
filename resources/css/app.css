@@ -42,6 +42,99 @@
         box-shadow: 6px 6px 14px #111225, -4px -4px 12px #282b48;
     }
 
+    .statistics-report {
+        --color-statistics-untagged: #696b88;
+    }
+
+    .statistics-mark {
+        @apply grid size-12 shrink-0 place-items-center rounded-2xl bg-galaxy text-xl text-galaxy-accent;
+        box-shadow: inset 3px 3px 8px #111225, inset -3px -3px 8px #282b48;
+    }
+
+    .statistics-date {
+        @apply grid min-h-14 min-w-0 cursor-pointer gap-1 rounded-2xl bg-galaxy px-3 py-2 text-left hover:text-galaxy-accent;
+        box-shadow: inset 4px 4px 9px #131426, inset -3px -3px 8px #282b48;
+    }
+
+    .statistics-button {
+        @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-galaxy px-3 text-sm font-medium text-galaxy-ink hover:text-galaxy-accent disabled:cursor-default disabled:opacity-50;
+        box-shadow: 3px 3px 8px #131426, -3px -3px 8px #282b48;
+    }
+
+    .statistics-apply {
+        @apply bg-galaxy-accent text-galaxy-deep hover:bg-[#cbc9ff] hover:text-galaxy-deep;
+    }
+
+    .statistics-date:focus-visible,
+    .statistics-button:focus-visible,
+    .statistics-calendar-field:focus-visible,
+    .statistics-day:focus-visible {
+        outline: 2px solid var(--color-galaxy-accent);
+        outline-offset: 2px;
+    }
+
+    .statistics-overview-body {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+
+    .statistics-chart {
+        @apply aspect-square w-full max-w-[122px] rounded-full bg-galaxy p-2;
+        box-shadow: inset 3px 3px 9px #111225, inset -3px -3px 8px #282b48;
+    }
+
+    .statistics-total {
+        @apply flex flex-col gap-1 rounded-xl bg-galaxy-deep/55 px-3 py-2 text-right;
+    }
+
+    .statistics-rows {
+        @apply bg-galaxy-deep/45;
+    }
+
+    .statistics-swatch {
+        @apply size-2 shrink-0 rounded-full;
+        background-color: var(--share-color);
+    }
+
+    .statistics-share {
+        @apply h-1 overflow-hidden rounded-full bg-galaxy-muted/15;
+    }
+
+    .statistics-share::before {
+        @apply block h-full rounded-full;
+        content: '';
+        width: clamp(0%, var(--share), 100%);
+        background-color: var(--share-color);
+    }
+
+    .statistics-calendar-controls {
+        grid-template-columns: 2.75rem minmax(0, 1fr) 4.45rem 2.75rem;
+    }
+
+    .statistics-calendar-field {
+        @apply h-11 w-full min-w-0 rounded-xl bg-galaxy-deep px-2 text-sm text-galaxy-ink;
+    }
+
+    .statistics-calendar-field[type='number'] {
+        appearance: textfield;
+    }
+
+    .statistics-calendar-field::-webkit-inner-spin-button,
+    .statistics-calendar-field::-webkit-outer-spin-button {
+        appearance: none;
+    }
+
+    .statistics-day {
+        @apply grid min-h-11 min-w-0 cursor-pointer place-items-center rounded-lg bg-galaxy-deep/60 text-sm tabular-nums hover:bg-galaxy-deep hover:text-galaxy-accent disabled:cursor-wait;
+    }
+
+    .statistics-day[aria-current='date'] {
+        @apply text-galaxy-accent underline underline-offset-4;
+    }
+
+    .statistics-day[aria-pressed='true'] {
+        @apply bg-galaxy-accent font-semibold text-galaxy-deep;
+    }
+
     .transaction-card {
         @apply flex w-full cursor-pointer flex-col gap-3 rounded-3xl p-5 text-left;
         box-shadow: 6px 6px 14px #111225, -4px -4px 12px #282b48;

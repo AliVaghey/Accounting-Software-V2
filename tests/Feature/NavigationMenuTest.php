@@ -42,7 +42,7 @@ test('renders the navigation on every authenticated destination', function (stri
     expect($xpath->query('//button[@id="more-options-button" and contains(@class, "navigation-more-active")]'))
         ->toHaveCount(in_array($routeName, ['statistics', 'contacts']) ? 1 : 0);
     if ($routeName === 'statistics') {
-        expect($response->getContent())->toMatch('/<main\b[^>]*>\s*<\/main>/s');
+        $response->assertSeeLivewire('statistics-report');
     }
 })->with([
     'dashboard' => ['home', 'home'],

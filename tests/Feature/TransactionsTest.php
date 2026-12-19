@@ -50,6 +50,75 @@ test('orders by creation time before the identifier tie breaker', function () {
         ->assertSeeInOrder(['Newest by date', 'Middle by date', 'Oldest by date']);
 });
 
+test('filters by an owned tag and restores all transactions when cleared', function () {
+    $user = User::factory()->create();
+    $groceries = Tag::factory()->for($user)->create(['name' => 'Groceries']);
+    $transport = Tag::factory()->for($user)->create(['name' => 'Transport']);
+    $tagged = Transaction::factory()->for($user)->create(['description' => 'Weekly shop']);
+    $tagged->tags()->attach($groceries);
+    Transaction::factory()->income()->for($user)->create(['description' => 'Monthly salary']);
+
+    Livewire::actingAs($user)->test('transaction-manager')
+        ->set('tagFilter', (string) $groceries->id)
+        ->assertSee('Weekly shop')->assertDontSee('Monthly salary')->assertSee('1 transaction shown')
+        ->set('tagFilter', (string) $transport->id)
+        ->assertSee('No transactions match this tag')->assertSee('Clear tag filter')
+        ->assertDontSee('Weekly shop')->assertDontSee('Add your first transaction')
+        ->set('tagFilter', '')
+        ->assertSee('Weekly shop')->assertSee('Monthly salary')->assertSee('2 transactions shown');
+});
+
+test('does not offer or filter by a tag owned by another account', function () {
+    $user = User::factory()->create();
+    $foreignTag = Tag::factory()->create(['name' => 'Private tag']);
+    $transaction = Transaction::factory()->for($user)->create(['description' => 'Entry with mismatched ownership']);
+    $transaction->tags()->attach($foreignTag);
+
+    Livewire::actingAs($user)->test('transaction-manager')
+        ->assertDontSee('Private tag')
+        ->set('tagFilter', (string) $foreignTag->id)
+        ->assertDontSee('Entry with mismatched ownership')->assertSee('No transactions match this tag');
+});
+
+test('sorts by amount in both directions and uses latest first for equal amounts', function () {
+    $user = User::factory()->create();
+    Transaction::factory()->for($user)->create(['amount' => 75, 'description' => 'Regular expense', 'created_at' => '2026-11-03 12:00:00']);
+    Transaction::factory()->for($user)->create(['amount' => 600, 'description' => 'Earlier large expense', 'created_at' => '2026-11-01 12:00:00']);
+    Transaction::factory()->income()->for($user)->create(['amount' => 600, 'description' => 'Later large income', 'created_at' => '2026-11-02 12:00:00']);
+
+    Livewire::actingAs($user)->test('transaction-manager')
+        ->set('sort', 'most-expensive')
+        ->assertSeeInOrder(['Later large income', 'Earlier large expense', 'Regular expense'])
+        ->set('sort', 'less-expensive')
+        ->assertSeeInOrder(['Regular expense', 'Later large income', 'Earlier large expense'])
+        ->set('sort', 'invalid-sort')
+        ->assertSet('sort', 'latest')
+        ->assertSeeInOrder(['Regular expense', 'Later large income', 'Earlier large expense']);
+});
+
+test('applies tag and amount criteria before loading each batch and resets the range when either changes', function () {
+    $user = User::factory()->create();
+    $tag = Tag::factory()->for($user)->create();
+    foreach (range(1, 13) as $number) {
+        $transaction = Transaction::factory()->for($user)->create([
+            'amount' => $number, 'description' => sprintf('Tagged entry %02d', $number),
+            'created_at' => '2026-11-01 12:00:00',
+        ]);
+        $transaction->tags()->attach($tag);
+    }
+    Transaction::factory()->for($user)->create(['amount' => 100, 'description' => 'Untagged expense']);
+
+    Livewire::actingAs($user)->test('transaction-manager')
+        ->call('loadMore')->assertSee('14 transactions shown')
+        ->set('tagFilter', (string) $tag->id)
+        ->assertSee('12 transactions shown')->assertDontSee('Untagged expense')
+        ->call('loadMore')->assertSee('13 transactions shown')
+        ->set('sort', 'less-expensive')
+        ->assertSee('12 transactions shown')->assertSeeInOrder(['Tagged entry 01', 'Tagged entry 12'])
+        ->assertDontSee('Tagged entry 13')
+        ->call('loadMore')->assertSee('Tagged entry 13')->assertDontSee('Load more transactions');
+});
+
 test('shows transaction details with a Persian creation date and readable direction', function () {
     $user = User::factory()->create(['name' => 'Ledger owner']);
     $contact = Contact::factory()->for($user)->create(['name' => 'Sara Ahmadi']);
